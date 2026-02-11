@@ -1,0 +1,24 @@
+$root = "C:\Users\chairman\Downloads\A1"
+
+Get-ChildItem -Path $root -Recurse -File |
+  Where-Object { $_.Length -gt 1MB -and $_.Extension -match '^\.(jpg|jpeg|png|webp|tif|tiff|bmp)$' } |
+  ForEach-Object -Parallel {
+    $in = $_.FullName
+    $out = [System.IO.Path]::ChangeExtension($in, ".jpg")
+
+    magick "$in" -strip -interlace Plane -sampling-factor 4:2:0 -quality 85 "$out"
+
+    $i = 0
+    while ((Get-Item "$out").Length -gt 1MB -and $i -lt 10) {
+      magick "$out" -resize 90% -strip -interlace Plane -sampling-factor 4:2:0 -quality 80 "$out"
+      $i++
+    }
+
+    if ((Get-Item "$out").Length -le 1MB) {
+      if ($out -ne $in) { Remove-Item "$in" -Force }
+      "[OK] $in -> $out"
+    } else {
+      if ($out -ne $in) { Remove-Item "$out" -Force -ErrorAction SilentlyContinue }
+      "[FAIL] $in"
+    }
+  } -ThrottleLimit 6
